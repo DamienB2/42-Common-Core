@@ -21,7 +21,7 @@ class SimulationEngine:
     def _get_incoming_transit_counts(self) -> dict[str, int]:
         incoming: dict[str, int] = {name: 0 for name in self.sim_map.zones}
         for drone in self.sim_map.drones:
-            if(not drone.delivered and drone.is_in_transit and drone.transit_targetis not None):
+            if (not drone.delivered and drone.is_in_transit and drone.transit_target is not None):
                 incoming[drone.transit_target.name] += 1
         return incoming
 
@@ -50,8 +50,74 @@ class SimulationEngine:
             load = (zone_occupancy[neighbor.name] + incoming_transit[neighbor.name])
 
             candidate_score = (move_cost + dist_turns, dist_prio + prio_delta, 0, load)
-            if candidate_score < best_choice:
+            if candidate_score < best_score:
                 best_score = candidate_score
                 best_choice = (neighbor, connection)
 
         return best_choice
+
+    def step(self) -> str:
+        self.turn_count += 1
+        zone_occupancy = self._get_zone_occupancy
+        incoming_transit = self._get_incoming_transit_counts
+        link_usage: dict[str, int] = {connection.name: 0 for connection in self.sim_map.connections}
+        moves: list[tuple[int, str]] = []
+        landed_ids: set[int] = set()
+
+        # used for transiting drones to a restricted zone
+        for drone in self.sim_map.drones:
+            if (not drone.delivered and drone.is_in_transit and drone.transit_target is not None):
+                target = drone.transit_target
+                incoming_transit[target.name] -= 1
+                drone.current_zone = target
+                drone.is_in_transit = False
+                drone.transit_target = None
+                drone.in_transit_connection = None
+                landed_ids.add(drone.drone_id)
+
+                if target.is_end:
+                    drone.delivered = True
+                else:
+                    zone_occupancy[target.name] += 1
+
+                moves.append((drone.drone_id, f"D{drone.drone_id}-{target.name}"))
+        
+        # used for not transiting drones (from closest to farthest)
+        active_drones = [drone for drone in self.sim_map.drones if not drone.delivered and not drone.is_in_transit and drone.drone_id not in landed_ids]
+        active_drones.sort(key=lambda d: (self.pathfinder.get_distance(drone.current_zone), drone.drone_id))
+
+        for drone in active_drones:
+            choice = self._choose_best_move(drone, zone_occupancy, incoming_transit, link_usage)
+            if choice is None:
+                continue
+
+            neighbor, connection = choice
+            zone_occupancy[drone.current_zone.name] -= 1
+            link_usage[connection.name] += 1
+
+            if neighbor.zone_type is ZoneType.RESTRICTED and not neighbor.is_end:
+                drone.is_in_transit = True
+                drone.transit_target = neighbor
+                drone.in_transit_connection = connection
+                incoming_transit[neighbor.name] += 1
+                moves.append((drone.drone_id, f"D{drone.drone_id}-{connection.name}"))
+            else:
+                drone.current_zone = neighbor
+                if neighbor.is_end:
+                    drone.delivered = True
+                else:
+                    zone_occupancy[neighbor.name] += 1
+                moves.append((drone.drone_id, f"D{drone.drone_id}-{neighbor.name}"))
+
+        moves.sort(key=lambda item: item[0])
+        return " ".join(text for _, text in moves)
+
+    def run(self, max_turn: int = 1000) -> list[str]:
+        history: list[str] = []
+        while not self.is_finished():
+            if self.turn_count >= max_turn:
+                raise RuntimeError(f"Simulation exceeded maximum limit of {max_turn} turns")
+            turn_output = self.step()
+            if turn_output:
+                history.append(turn_output)
+        return history

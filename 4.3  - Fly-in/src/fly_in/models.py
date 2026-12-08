@@ -115,4 +115,4 @@ class SimulationMap:
                 if neighbor.name not in visited:
                     visited.add(neighbor.name)
                     queue.append(neighbor)
-        return False 
+        return False
