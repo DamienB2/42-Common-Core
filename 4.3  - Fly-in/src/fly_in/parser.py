@@ -73,7 +73,7 @@ class MapParser:
             key, val = arg.split("=", 1)
             if not key or not val:
                 raise MapParseError(line_num, f"Empty key or value in tag '{arg}'")
-            if not key:
+            if key in tags:
                 raise MapParseError(line_num, f"Duplicate metadata key '{key}'")
             tags[key] = val
         return tags

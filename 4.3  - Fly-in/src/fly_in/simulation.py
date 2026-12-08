@@ -58,8 +58,8 @@ class SimulationEngine:
 
     def step(self) -> str:
         self.turn_count += 1
-        zone_occupancy = self._get_zone_occupancy
-        incoming_transit = self._get_incoming_transit_counts
+        zone_occupancy = self._get_zone_occupancy()
+        incoming_transit = self._get_incoming_transit_counts()
         link_usage: dict[str, int] = {connection.name: 0 for connection in self.sim_map.connections}
         moves: list[tuple[int, str]] = []
         landed_ids: set[int] = set()
@@ -81,10 +81,10 @@ class SimulationEngine:
                     zone_occupancy[target.name] += 1
 
                 moves.append((drone.drone_id, f"D{drone.drone_id}-{target.name}"))
-        
+      
         # used for not transiting drones (from closest to farthest)
         active_drones = [drone for drone in self.sim_map.drones if not drone.delivered and not drone.is_in_transit and drone.drone_id not in landed_ids]
-        active_drones.sort(key=lambda d: (self.pathfinder.get_distance(drone.current_zone), drone.drone_id))
+        active_drones.sort(key=lambda drone: (self.pathfinder.get_distance(drone.current_zone), drone.drone_id))
 
         for drone in active_drones:
             choice = self._choose_best_move(drone, zone_occupancy, incoming_transit, link_usage)

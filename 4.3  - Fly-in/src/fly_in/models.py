@@ -22,7 +22,7 @@ class Zone:
     name: str
     x: int
     y: int
-    zone_type: ZoneType.NORMAL
+    zone_type: ZoneType = ZoneType.NORMAL
     color: str | None = None
     max_drones: int = 1
     is_start: bool = False
@@ -62,7 +62,7 @@ class Connection:
 
     @property
     def name(self) -> str:
-        return f"{self.zone_a} - {self.zone_b}"
+        return f"{self.zone_a.name}-{self.zone_b.name}"
 
     def get_other_zone(self, zone: Zone) -> Zone:
         if zone is self.zone_a:
@@ -78,6 +78,7 @@ class Connection:
 class Drone:
     drone_id: int
     current_zone: Zone
+    is_in_transit: bool = False
     in_transit_connection: Connection | None = None
     transit_target: Zone | None = None
     turn_remaining = int = 0
@@ -86,9 +87,6 @@ class Drone:
     @property
     def Id(self) -> str:
         return f"D{self.drone_id}"
-
-    def is_in_transit(self) -> bool:
-        return self.in_transit_connection is not None
 
 
 class SimulationMap:
