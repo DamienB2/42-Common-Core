@@ -17,7 +17,7 @@ class SimulationEngine:
             if not drone.delivered and not drone.is_in_transit:
                 occupancy[drone.current_zone.name] += 1
         return occupancy
-    
+  
     def _get_incoming_transit_counts(self) -> dict[str, int]:
         incoming: dict[str, int] = {name: 0 for name in self.sim_map.zones}
         for drone in self.sim_map.drones:
