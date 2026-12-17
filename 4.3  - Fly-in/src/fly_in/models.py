@@ -81,7 +81,7 @@ class Drone:
     is_in_transit: bool = False
     in_transit_connection: Connection | None = None
     transit_target: Zone | None = None
-    turn_remaining = int = 0
+    turn_remaining:int = 0
     delivered: bool = False
 
     @property
