@@ -15,11 +15,9 @@ STEP_EVENT = pygame.USEREVENT + 1
 
 
 class PygameVisualizer:
-    """Display the simulation and let the user replay it turn by turn."""
 
     def __init__(self, sim_map: SimulationMap, engine: SimulationEngine,
                  width: int = 1200, height: int = 800) -> None:
-        """Open the window. The simulation starts paused."""
         self.sim_map = sim_map
         self.engine = engine
         self.width = width
@@ -27,10 +25,8 @@ class PygameVisualizer:
         self.margin = 100
         self.paused = True
         self.turn_delay_ms = 1000
-        # history[n] = (drones, moves) as they were after turn n
         self.history: list[tuple[list[Drone], str]] = []
         self._save_state("")
-        # positions the drones are flying from, and when they left
         self.previous_places: dict[str, pygame.Vector2] = {}
         self.anim_start = 0
 
@@ -50,26 +46,20 @@ class PygameVisualizer:
             self.drone_sprite = pygame.transform.smoothscale(raw_img, (50, 50))
             self.small_sprite = pygame.transform.smoothscale(raw_img, (26, 26))
 
-    # ---------------------------------------------------------- history
-
     def _save_state(self, moves: str) -> None:
-        """Store a copy of every drone for the current turn."""
         drones = [copy.copy(drone) for drone in self.sim_map.drones]
         self.history.append((drones, moves))
 
     def _load_state(self, turn: int) -> None:
-        """Put the drones back as they were after the given turn."""
         drones, _ = self.history[turn]
         self.sim_map.drones[:] = [copy.copy(drone) for drone in drones]
         self.engine.turn_count = turn
 
     def _animate(self) -> None:
-        """Remember the current positions before changing turn."""
         self.previous_places = self._drone_places()
         self.anim_start = pygame.time.get_ticks()
 
     def _step_forward(self) -> None:
-        """Replay the next saved turn, or compute it if it is new."""
         if (self.engine.turn_count + 1 >= len(self.history)
                 and self.engine.is_finished()):
             return
@@ -84,22 +74,17 @@ class PygameVisualizer:
                 print(moves)
 
     def _step_back(self) -> None:
-        """Go back one turn and pause."""
         self.paused = True
         if self.engine.turn_count > 0:
             self._animate()
             self._load_state(self.engine.turn_count - 1)
 
     def _restart(self) -> None:
-        """Go back to the first turn and pause."""
         self.paused = True
         self.previous_places = {}
         self._load_state(0)
 
-    # ---------------------------------------------------------- drawing
-
     def _compute_screen_positions(self) -> dict[str, pygame.Vector2]:
-        """Convert map coordinates to screen coordinates."""
         xs = [z.x for z in self.sim_map.zones.values()]
         ys = [z.y for z in self.sim_map.zones.values()]
         min_x, max_x = min(xs), max(xs)
@@ -121,7 +106,6 @@ class PygameVisualizer:
 
     @staticmethod
     def _resolve_color(zone: Zone) -> pygame.Color:
-        """Choose the color used to draw a zone."""
         if zone.color:
             if zone.color.lower() == "rainbow":
                 color = pygame.Color(0)
@@ -146,14 +130,12 @@ class PygameVisualizer:
         return pygame.Color("slategray")
 
     def _draw_connections(self) -> None:
-        """Draw one parallel line per drone a connection can carry."""
         for conn in self.sim_map.connections:
             p1 = self.zone_positions[conn.zone_a.name]
             p2 = self.zone_positions[conn.zone_b.name]
             direction = p2 - p1
             if direction.length_squared() == 0:
                 continue
-            # unit vector perpendicular to the connection
             normal = pygame.Vector2(-direction.y, direction.x).normalize()
             count = min(5, conn.max_link_capacity)
             for i in range(count):
@@ -162,7 +144,6 @@ class PygameVisualizer:
                                  p1 + offset, p2 + offset, 2)
 
     def _draw_zones(self) -> None:
-        """Draw a circle for every zone."""
         for zone in self.sim_map.zones.values():
             pos = self.zone_positions[zone.name]
             color = self._resolve_color(zone)
@@ -177,7 +158,6 @@ class PygameVisualizer:
             pygame.draw.circle(self.screen, border_color, pos, radius, 2)
 
     def _drone_places(self) -> dict[str, pygame.Vector2]:
-        """Return where each drone stands on the map for this turn."""
         places: dict[str, pygame.Vector2] = {}
         by_zone: dict[str, list[str]] = {}
         for drone in self.sim_map.drones:
@@ -205,16 +185,14 @@ class PygameVisualizer:
         return places
 
     def _progress(self) -> float:
-        """Return how far the current animation is, from 0 to 1."""
         duration = min(700.0, self.turn_delay_ms * 0.7)
         elapsed = pygame.time.get_ticks() - self.anim_start
         return min(1.0, elapsed / duration)
 
     def _draw_drones(self) -> None:
-        """Draw moving drones on the map and waiting ones in panels."""
         places = self._drone_places()
         t = self._progress()
-        eased = t * t * (3 - 2 * t)  # slow start and slow stop
+        eased = t * t * (3 - 2 * t)
         panels: dict[str, list[str]] = {
             self.sim_map.start_hub.name: [],
             self.sim_map.end_hub.name: [],
@@ -239,7 +217,6 @@ class PygameVisualizer:
                 self._draw_drone_grid(self.sim_map.zones[zone_name], labels)
 
     def _draw_drone_grid(self, zone: Zone, labels: list[str]) -> None:
-        """Show start/end drones in a panel below the map."""
         cell_w, cell_h = 34, 40
         cols = max(12, math.ceil(math.sqrt(len(labels) * 5)))
         rows = math.ceil(len(labels) / cols)
@@ -259,7 +236,6 @@ class PygameVisualizer:
             surf = self.font_xs.render(label, True, pygame.Color("gray10"))
             grid.blit(surf, surf.get_rect(midtop=(x, y + 26)))
 
-        # shrink very large fleets so that every drone stays on screen
         area_w, area_h = self.width // 2 - 30, 136
         scale = min(1.0, area_w / grid.get_width(),
                     area_h / grid.get_height())
@@ -278,7 +254,6 @@ class PygameVisualizer:
 
     def _draw_drone_badge(self, text: str, pos: pygame.Vector2,
                           bg: pygame.Color) -> None:
-        """Draw one drone with its identifier."""
         if self.drone_sprite is not None:
             rect = self.drone_sprite.get_rect(center=pos)
             self.screen.blit(self.drone_sprite, rect)
@@ -292,7 +267,6 @@ class PygameVisualizer:
         self.screen.blit(surf, surf.get_rect(center=pos))
 
     def _draw_hud(self) -> None:
-        """Draw the status line, the controls and the last moves."""
         delivered = sum(1 for d in self.sim_map.drones if d.delivered)
         total = len(self.sim_map.drones)
         if self.engine.is_finished():
@@ -314,8 +288,6 @@ class PygameVisualizer:
         for index, (text, color) in enumerate(lines):
             surf = self.font_md.render(text, True, pygame.Color(color))
             self.screen.blit(surf, (20, 12 + index * 22))
-
-    # ---------------------------------------------------------- main loop
 
     def _set_timer(self) -> None:
         """(Re)start the automatic step timer."""
@@ -341,7 +313,6 @@ class PygameVisualizer:
             self._set_timer()
 
     def run(self) -> None:
-        """Run the window until the user quits."""
         running = True
         self._set_timer()
 
@@ -365,6 +336,5 @@ class PygameVisualizer:
             self._draw_hud()
             pygame.display.flip()
             self.clock.tick(60)
-        # so that the total printed by main.py is the furthest turn reached
         self._load_state(len(self.history) - 1)
         pygame.quit()
